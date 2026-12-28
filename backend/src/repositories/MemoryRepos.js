@@ -77,9 +77,10 @@ class MemoryRepos {
     this.s.notifications.push({ notificationId: this._id('notif'), batchId, emailId, status, attempts: 1, sentAt, lastError });
   }
   async listNotifications(batchId, { status } = {}) { return this.s.notifications.filter((n) => n.batchId === batchId && (!status || n.status === status)).map((n) => ({ ...n })); }
-  async countPendingDeletionForBatch(batchId) {
-    return this.s.notifications.filter((n) => n.batchId === batchId && n.status === 'SENT' && this.s.accounts.find((a) => a.emailId === n.emailId).status === 'PENDING_DELETION').length;
+  async countUndeletedForBatch(batchId) {
+    return this.s.notifications.filter((n) => n.batchId === batchId && this.s.accounts.find((a) => a.emailId === n.emailId).status !== 'DELETED').length;
   }
+  async listNoticeBatchesOfAccount(emailId) { return this.s.notifications.filter((x) => x.emailId === emailId).map((x) => x.batchId); }
   async findNoticeBatchOfAccount(emailId) { const n = this.s.notifications.find((x) => x.emailId === emailId && x.status === 'SENT'); return n ? n.batchId : null; }
   // ---- jobs
   async insertJob({ batchId = null, jobType, total = 0, status = 'QUEUED' }) { const r = { jobId: this._id('job'), batchId, jobType, status, total, succeeded: 0, failed: 0, createdAt: new Date(), startedAt: status === 'RUNNING' ? new Date() : null, finishedAt: null }; this.s.jobs.push(r); return r.jobId; }
@@ -107,7 +108,10 @@ class MemoryRepos {
     if (this.s.records.some((x) => x.batchId === batchId)) throw new Error('UNIQUE work_record.batch_id');
     const r = { recordId: this._id('rec'), batchId, archivedAt }; this.s.records.push(r); return r.recordId;
   }
-  async insertDetails(recordId, details) { for (const d of details) this.s.details.push({ detailId: this._id('det'), recordId, emailId: null, note: null, ...d }); }
+  async insertDetails(recordId, details) {
+    if (details.some((d) => !this.s.students.some((x) => x.studentId === d.studentId))) throw new Error('FK work_record_detail.student_id');
+    for (const d of details) this.s.details.push({ detailId: this._id('det'), recordId, emailId: null, note: null, ...d });
+  }
   async listRecords({ type, from, to } = {}) {
     return this.s.records.map((r) => this._rec(r)).filter((r) => (!type || r.processType === type) && (!from || ymd(r.archivedAt) >= from) && (!to || ymd(r.archivedAt) <= to)).sort((a, b) => b.recordId - a.recordId)
       .map((r) => ({ ...r, detailCount: this.s.details.filter((d) => d.recordId === r.recordId).length }));

@@ -5,7 +5,7 @@ const { MockMailSender } = require('./MockMailSender');
 const { SmtpMailSender } = require('./SmtpMailSender');
 const { assertGateway } = require('./IEmailSystemGateway');
 
-/** Chọn bản cài đặt theo EMAIL_MODE (mock | school); mã nghiệp vụ không đổi khi chuyển (QS-01). */
+/** Chọn bản cài đặt theo EMAIL_MODE (mock | school); mã nghiệp vụ không đổi khi chuyển (QS-07). */
 function createGateway(config) {
   if (config.emailMode === 'school') return assertGateway(new EmailSystemAdapter(config.school));
   return assertGateway(new MockEmailSystemAdapter());

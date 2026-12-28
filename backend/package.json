@@ -38,6 +38,12 @@
     "collectCoverageFrom": [
       "src/services/**/*.js",
       "src/util/**/*.js"
-    ]
+    ],
+    "coverageThreshold": {
+      "global": {
+        "lines": 70,
+        "branches": 60
+      }
+    }
   }
 }

@@ -1,7 +1,7 @@
 'use strict';
 const { AppError } = require('../errors');
 
-/** Bản giả lập trong bộ nhớ; có thể bơm lỗi để kiểm thử (QS-04, R-03). */
+/** Bản giả lập trong bộ nhớ; có thể bơm lỗi để kiểm thử (QS-04, R-01). */
 class MockEmailSystemAdapter {
   constructor() { this.accounts = new Map(); this.failFor = new Set(); this.down = false; this.calls = []; }
   _check(email) {

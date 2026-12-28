@@ -1,6 +1,7 @@
 'use strict';
 const { AppError } = require('../errors');
 const { generateAddress } = require('../util/vn');
+const { STATUS_VI } = require('./rowValidators');
 
 const reason = (code, msg) => `${code}: ${msg}`.slice(0, 250);
 
@@ -11,9 +12,11 @@ class AccountService {
 
   async _finishRow(job, batchId, recordId, row, outcome) {
     // outcome: { ok, emailId, studentId, action, note }
+    // Sinh viên chưa có trong hệ thống (ví dụ CCCD đã thuộc người khác) thì không có đối tượng để lập dòng hồ sơ; lý do vẫn được ghi ở import_row.
+    const known = outcome.ok || (outcome.studentId && (await this.repos.findStudent(outcome.studentId)));
     await this.repos.transaction(async (tx) => {
       await tx.setRowResult(batchId, row.rowNo, outcome.ok ? 'SUCCESS' : 'FAILED', outcome.ok ? null : outcome.note);
-      await tx.insertDetails(recordId, [{ studentId: outcome.studentId, emailId: outcome.emailId || null, action: outcome.action, result: outcome.ok ? 'SUCCESS' : 'FAILED', note: outcome.ok ? null : outcome.note, actionAt: this.clock() }]);
+      if (known) await tx.insertDetails(recordId, [{ studentId: outcome.studentId, emailId: outcome.emailId || null, action: outcome.action, result: outcome.ok ? 'SUCCESS' : 'FAILED', note: outcome.ok ? null : outcome.note, actionAt: this.clock() }]);
     });
     job[outcome.ok ? 'succeeded' : 'failed'] += 1;
     await this.repos.updateJob(job.jobId, { succeeded: job.succeeded, failed: job.failed });
@@ -45,7 +48,12 @@ class AccountService {
       // Lần chạy trước dừng ngay sau khi tạo tài khoản, trước khi ghi kết quả: tài khoản chưa có dòng hồ sơ nào nên tính là thành công.
       if (live && !(await this.repos.listDetailsByEmail(live.emailId)).length) return { ok: true, studentId: row.studentId, emailId: live.emailId, action: 'CREATED' };
       if (live) return { ok: false, studentId: row.studentId, action: 'CREATED', note: reason('E-EXISTS', `Sinh viên ${row.studentId} đã có tài khoản ${live.emailAddress}.`) };
-      if (!(await this.repos.findStudent(row.studentId))) await this.repos.insertStudent({ studentId: row.studentId, cccd: row.cccd, fullName: row.fullName, academicYear: row.academicYear, phone: row.phone || null });
+      if (!(await this.repos.findStudent(row.studentId))) {
+        // Một đợt khác có thể đã đăng ký CCCD này sau khi danh sách được kiểm tra (DR-02).
+        const owner = await this.repos.findStudentByCccd(row.cccd);
+        if (owner) return { ok: false, studentId: row.studentId, action: 'CREATED', note: reason('E-DUP', `Dòng ${row.rowNo}: CCCD ${row.cccd} đã thuộc sinh viên ${owner.studentId}. Kiểm tra lại CCCD hoặc mã sinh viên.`) };
+        await this.repos.insertStudent({ studentId: row.studentId, cccd: row.cccd, fullName: row.fullName, academicYear: row.academicYear, phone: row.phone || null });
+      }
       const address = await generateAddress(row.fullName, row.academicYear, taken);
       if (!address) return { ok: false, studentId: row.studentId, action: 'CREATED', note: reason('E-ROW', 'Không sinh được địa chỉ email từ họ tên.') };
       await this.gateway.createAccount({ email: address, fullName: row.fullName, studentId: row.studentId }); // gọi hệ thống ngoài trước, ghi CSDL sau
@@ -60,8 +68,9 @@ class AccountService {
       const acc = await this.repos.findAccountByAddress(row.emailAddress);
       const base = { studentId: acc ? acc.studentId : row.studentId, emailId: acc && acc.emailId, action: 'PRESERVED' };
       if (!acc) return { ...base, ok: false, studentId: row.studentId, note: reason('E-NOT-FOUND', `Không tìm thấy tài khoản ${row.emailAddress} (dòng ${row.rowNo}).`) };
-      if (acc.status === 'PRESERVED') return { ...base, ok: true }; // đã bảo lưu ở lần chạy trước bị gián đoạn
-      if (acc.status !== 'ACTIVE') return { ...base, ok: false, note: reason('E-STATE', `Tài khoản ${acc.emailAddress} đang ở trạng thái ${acc.status} nên không thể bảo lưu.`) };
+      // Lần chạy trước dừng ngay sau khi bảo lưu, trước khi ghi kết quả: chưa có dòng hồ sơ bảo lưu nào nên tính là thành công.
+      if (acc.status === 'PRESERVED' && !(await this.repos.listDetailsByEmail(acc.emailId)).some((d) => d.action === 'PRESERVED' && d.result === 'SUCCESS')) return { ...base, ok: true };
+      if (acc.status !== 'ACTIVE') return { ...base, ok: false, note: reason('E-STATE', `Tài khoản ${acc.emailAddress} đang ở trạng thái ${STATUS_VI[acc.status]} nên không thể bảo lưu.`) };
       await this.gateway.preserveAccount(acc.emailAddress);
       await this.repos.updateAccount(acc.emailId, { status: 'PRESERVED' });
       return { ...base, ok: true };

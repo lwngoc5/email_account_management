@@ -2,7 +2,7 @@
 const { setup, M01, M02, student, xlsxFile, createAccounts, emailsOf, startRevocation, pdf } = require('./helpers');
 
 describe('kiểm tra độ dài và tệp rỗng (FR-02)', () => {
-  test('dữ liệu dài hơn cột CSDL bị báo lỗi ở đúng dòng, đúng cột', async () => {
+  test('TC-05 dữ liệu dài hơn cột CSDL bị báo lỗi ở đúng dòng, đúng cột', async () => {
     const env = await setup();
     const long = student(2); long[1] = 'M'.repeat(21); long[2] = 'A'.repeat(101); long[4] = '2'.repeat(21);
     const p = await env.services.imports.validate(env.staff, await xlsxFile(M01, [student(1), long]), 'CREATE');
@@ -10,7 +10,7 @@ describe('kiểm tra độ dài và tệp rỗng (FR-02)', () => {
     expect(p.rows[1].errorDetails.map((e) => e.column || e.columnName)).toEqual(['Mã sinh viên', 'Họ và tên', 'Niên khóa']);
     expect(p.rows[1].studentId).toHaveLength(20);
   });
-  test('biên: đúng 20 ký tự mã sinh viên được nhận', async () => {
+  test('TC-05 biên: đúng 20 ký tự mã sinh viên được nhận', async () => {
     const env = await setup(); const r = student(1); r[1] = 'M'.repeat(20);
     expect((await env.services.imports.validate(env.staff, await xlsxFile(M01, [r]), 'CREATE')).errorCount).toBe(0);
   });
@@ -19,12 +19,12 @@ describe('kiểm tra độ dài và tệp rỗng (FR-02)', () => {
     const p = await env.services.imports.validate(env.staff, await xlsxFile(M02, [[1, '', '', `${'a'.repeat(90)}@daihocyhanoi.edu.vn`]]), 'REVOKE');
     expect(p.rows[0].errors[0]).toMatch(/tối đa 100/);
   });
-  test('tệp chỉ có dòng tiêu đề bị từ chối, không tạo đợt', async () => {
+  test('TC-03 tệp chỉ có dòng tiêu đề bị từ chối, không tạo đợt', async () => {
     const env = await setup();
     for (const [h, t] of [[M01, 'CREATE'], [M02, 'REVOKE']]) await expect(env.services.imports.validate(env.staff, await xlsxFile(h, []), t)).rejects.toMatchObject({ code: 'E-ROW', status: 422 });
     expect(env.repos.s.batches).toHaveLength(0);
   });
-  test('số Quyết định quá 50 ký tự hoặc ngày ký không tồn tại bị từ chối', async () => {
+  test('TC-08 số Quyết định quá 50 ký tự hoặc ngày ký không tồn tại bị từ chối', async () => {
     const env = await setup();
     await expect(env.services.imports.validate(env.staff, await xlsxFile(M02, [[1, '', '', 'a@daihocyhanoi.edu.vn']]), 'PRESERVE', pdf(), '1/QĐ', '2026-02-30')).rejects.toMatchObject({ code: 'E-DECISION' });
     await expect(env.services.imports.validate(env.staff, await xlsxFile(M02, [[1, '', '', 'a@daihocyhanoi.edu.vn']]), 'PRESERVE', pdf(), 'Q'.repeat(51), '2026-12-01')).rejects.toMatchObject({ code: 'E-DECISION' });

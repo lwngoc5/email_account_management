@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { api, TYPE_VI, fmt } from '../api.js';
+import { api, TYPE_VI, ACTION_VI, RESULT_VI, fmt } from '../api.js';
 import { ErrorBox } from '../components.jsx';
 export default function WorkRecords() {
   const [type, setType] = useState(''); const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [list, setList] = useState([]); const [sel, setSel] = useState(null); const [err, setErr] = useState(null);
@@ -19,7 +19,7 @@ export default function WorkRecords() {
             {r.decisionId && <>{' · '}<button className="link" onClick={() => run(api.download(`/work-records/${r.recordId}/decision`, `quyet-dinh-${r.recordId}.pdf`))}>Quyết định</button></>}</td></tr>)}</tbody></table>
       {sel && <div className="card"><h2>Hồ sơ #{sel.recordId}{sel.decision ? ` · Quyết định ${sel.decision.decisionNo}` : ''}</h2>
         <table><thead><tr><th>Mã SV</th><th>Họ tên</th><th>Email</th><th>Thao tác</th><th>Kết quả</th><th>Ghi chú</th></tr></thead>
-          <tbody>{sel.details.map((d) => <tr key={d.detailId} className={d.result === 'FAILED' ? 'err' : ''}><td>{d.studentId}</td><td>{d.fullName}</td><td>{d.emailAddress}</td><td>{d.action}</td><td>{d.result}</td><td>{d.note}</td></tr>)}</tbody></table></div>}
+          <tbody>{sel.details.map((d) => <tr key={d.detailId} className={d.result === 'FAILED' ? 'err' : ''}><td>{d.studentId}</td><td>{d.fullName}</td><td>{d.emailAddress}</td><td>{ACTION_VI[d.action]}</td><td>{RESULT_VI[d.result]}</td><td>{d.note}</td></tr>)}</tbody></table></div>}
     </section>
   );
 }

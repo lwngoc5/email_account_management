@@ -1,6 +1,6 @@
 'use strict';
 const { AppError } = require('../errors');
-/** Chỉ cán bộ đã đăng nhập và còn quyền mới truy cập được API (NF-02, QS-05). */
+/** Chỉ cán bộ đã đăng nhập và còn quyền mới truy cập được API (SR-F01, QS-05). */
 function requireAuth(repos) {
   return async (req, res, next) => {
     try {

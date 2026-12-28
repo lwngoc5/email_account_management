@@ -2,7 +2,7 @@
 const { setup, M02, pdf, xlsxFile, createAccounts, emailsOf, startRevocation } = require('./helpers');
 
 describe('tạo tài khoản hàng loạt (FR-03)', () => {
-  test('tạo đủ tài khoản ACTIVE, email duy nhất, hồ sơ có chi tiết', async () => {
+  test('TC-06 tạo đủ tài khoản ACTIVE, email duy nhất, hồ sơ có chi tiết', async () => {
     const env = await setup();
     const batchId = await createAccounts(env, 5);
     const accs = await env.repos.searchAccounts({});
@@ -16,7 +16,7 @@ describe('tạo tài khoản hàng loạt (FR-03)', () => {
     const job = await env.services.jobs.get(1);
     expect(job).toMatchObject({ status: 'DONE', total: 5, succeeded: 5, failed: 0 });
   });
-  test('TC-10 một dòng lỗi không làm hỏng cả danh sách (QS-04)', async () => {
+  test('TC-07 một dòng lỗi không làm hỏng cả danh sách (QS-04)', async () => {
     const env = await setup();
     const rows = [1, 2, 3].map((i) => [i, `2024000${i}`, `Nguyễn Văn Sv${'ABC'[i - 1]}`, `00109900000${i}`, '2024-2030', '']);
     env.gateway.failFor.add('svb.nv24@daihocyhanoi.edu.vn'); // địa chỉ của sinh viên thứ 2
@@ -39,7 +39,7 @@ describe('tạo tài khoản hàng loạt (FR-03)', () => {
 });
 
 describe('bảo lưu (FR-04)', () => {
-  test('TC-13 tài khoản ACTIVE -> PRESERVED; dòng sai trạng thái ghi FAILED nhưng danh sách vẫn xử lý tiếp', async () => {
+  test('TC-08 tài khoản ACTIVE -> PRESERVED; dòng sai trạng thái ghi FAILED nhưng danh sách vẫn xử lý tiếp', async () => {
     const env = await setup();
     await createAccounts(env, 2);
     const [a, b] = await emailsOf(env);
@@ -56,7 +56,7 @@ describe('bảo lưu (FR-04)', () => {
     expect(job.errors[0].message).toMatch(/E-STATE/);
     expect(env.gateway.accounts.get(a).state).toBe('PRESERVED');
   });
-  test('bảo lưu chỉ nhận tài khoản ACTIVE khi kiểm tra tệp (E-STATE)', async () => {
+  test('TC-08 bảo lưu chỉ nhận tài khoản ACTIVE khi kiểm tra tệp (E-STATE)', async () => {
     const env = await setup(); await createAccounts(env, 1); const [a] = await emailsOf(env);
     const acc = await env.repos.findAccountByAddress(a); await env.repos.updateAccount(acc.emailId, { status: 'PENDING_DELETION' });
     const p = await env.services.imports.validate(env.staff, await xlsxFile(M02, [[1, '', '', a]]), 'PRESERVE', pdf(), '1/QĐ', '2026-11-20');
@@ -76,7 +76,7 @@ describe('thu hồi, thông báo PL.01 và xóa sau 30 ngày (FR-05, FR-06, SR-F
     expect((await env.repos.getBatch(batchId)).status).toBe('NOTICE_PENDING');
     expect(env.mailer.sent).toHaveLength(0);
   });
-  test('TC-15, TC-17 gửi PL.01 thành công -> PENDING_DELETION, ngày xóa = +30 ngày', async () => {
+  test('TC-09, TC-11 gửi PL.01 thành công -> PENDING_DELETION, ngày xóa = +30 ngày', async () => {
     const { env, emails, batchId } = await prepared();
     const { jobId } = await env.services.revocations.requestNotices(batchId, env.staff);
     expect(env.mailer.sent).toHaveLength(0); // trả jobId ngay, chưa gửi
@@ -87,7 +87,7 @@ describe('thu hồi, thông báo PL.01 và xóa sau 30 ngày (FR-05, FR-06, SR-F
     expect(await env.services.jobs.get(jobId)).toMatchObject({ status: 'DONE', total: 3, succeeded: 3, failed: 0, warning: null });
     expect((await env.repos.getBatch(batchId)).status).toBe('NOTICE_SENT');
   });
-  test('E-ALREADY-SENT khi gửi lần hai hoặc đang gửi', async () => {
+  test('TC-10 E-ALREADY-SENT khi gửi lần hai hoặc đang gửi', async () => {
     const { env, batchId } = await prepared();
     await env.services.revocations.requestNotices(batchId, env.staff);
     await expect(env.services.revocations.requestNotices(batchId, env.staff)).rejects.toMatchObject({ code: 'E-ALREADY-SENT' });
@@ -95,7 +95,7 @@ describe('thu hồi, thông báo PL.01 và xóa sau 30 ngày (FR-05, FR-06, SR-F
     await expect(env.services.revocations.requestNotices(batchId, env.staff)).rejects.toMatchObject({ code: 'E-ALREADY-SENT' });
     await expect(env.services.revocations.requestNotices(12345, env.staff)).rejects.toMatchObject({ code: 'E-NOT-FOUND' });
   });
-  test('TC-16 thư lỗi: tài khoản giữ nguyên, chưa đặt ngày xóa; gửi lại chỉ gửi thư lỗi', async () => {
+  test('TC-10 thư lỗi: tài khoản giữ nguyên, chưa đặt ngày xóa; gửi lại chỉ gửi thư lỗi', async () => {
     const { env, emails, batchId } = await prepared();
     env.mailer.failFor.add(emails[1]);
     const { jobId } = await env.services.revocations.requestNotices(batchId, env.staff);
@@ -116,7 +116,7 @@ describe('thu hồi, thông báo PL.01 và xóa sau 30 ngày (FR-05, FR-06, SR-F
     await expect(env.services.revocations.retryFailed(batchId, env.staff)).rejects.toMatchObject({ code: 'E-NOT-FOUND' });
     const n = (await env.repos.listNotifications(batchId, { status: 'SENT' })).find((x) => x.emailId === bad.emailId); expect(n.attempts).toBe(2);
   });
-  test('TC-18, TC-19 bộ lập lịch chỉ xóa tài khoản đến hạn, chạy lại lũy đẳng, lỗi được thử lại', async () => {
+  test('TC-12 bộ lập lịch chỉ xóa tài khoản đến hạn, chạy lại lũy đẳng, lỗi được thử lại', async () => {
     const { env, emails, batchId } = await prepared();
     await env.services.revocations.requestNotices(batchId, env.staff); await env.services.worker.drain();
     expect(await env.services.deletion.runDaily('2026-12-30')).toMatchObject({ total: 0 }); // ngày thứ 29: chưa xóa
@@ -136,19 +136,19 @@ describe('thu hồi, thông báo PL.01 và xóa sau 30 ngày (FR-05, FR-06, SR-F
 });
 
 describe('hồ sơ công việc (FR-07, FR-08, DR-03, DR-04)', () => {
-  test('TC-20 hồ sơ chỉ đọc: sửa, xóa đều bị từ chối', async () => {
+  test('TC-13 hồ sơ chỉ đọc: sửa, xóa đều bị từ chối', async () => {
     const env = await setup(); await createAccounts(env, 1);
     await expect(env.repos.updateRecord(1, {})).rejects.toThrow(/chi doc/);
     await expect(env.repos.deleteRecord(1)).rejects.toThrow(/chi doc/);
   });
-  test('TC-21 mỗi đợt đúng một hồ sơ; chi tiết gắn với từng sinh viên', async () => {
+  test('TC-13 mỗi đợt đúng một hồ sơ; chi tiết gắn với từng sinh viên', async () => {
     const env = await setup(); const b = await createAccounts(env, 2);
     expect(env.repos.s.records).toHaveLength(1);
     const rec = await env.services.workRecords.get((await env.repos.findRecordByBatch(b)).recordId);
     expect(rec.details).toHaveLength(2); expect(rec.retentionUntil).toBe('2031-12-01');
     await expect(env.repos.insertRecord({ batchId: b, archivedAt: new Date() })).rejects.toThrow();
   });
-  test('TC-22 xuất Excel theo cột mẫu; hồ sơ hết hạn lưu bị từ chối; hồ sơ không đổi', async () => {
+  test('TC-14 xuất Excel theo cột mẫu; hồ sơ hết hạn lưu bị từ chối; hồ sơ không đổi', async () => {
     const env = await setup(); const b = await createAccounts(env, 2);
     const id = (await env.repos.findRecordByBatch(b)).recordId;
     const before = JSON.stringify(await env.repos.listDetails(id));
@@ -162,7 +162,7 @@ describe('hồ sơ công việc (FR-07, FR-08, DR-03, DR-04)', () => {
     expect((await env.services.workRecords.list({ type: 'CREATE' }))).toHaveLength(1);
     expect((await env.services.workRecords.list({ type: 'REVOKE' }))).toHaveLength(0);
   });
-  test('hồ sơ bảo lưu có Quyết định; tải được tệp .pdf', async () => {
+  test('TC-14 hồ sơ bảo lưu có Quyết định; tải được tệp .pdf', async () => {
     const env = await setup(); await createAccounts(env, 1); const [a] = await emailsOf(env);
     const p = await env.services.imports.validate(env.staff, await xlsxFile(M02, [[1, '', '', a]]), 'PRESERVE', pdf(), '123/QĐ-ĐHYHN', '2026-11-20');
     await env.services.imports.confirm(p.batchId, env.staff); await env.services.worker.drain();

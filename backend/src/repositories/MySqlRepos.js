@@ -89,8 +89,8 @@ class MySqlRepos {
     const where = []; const p = [];
     if (type) { where.push('b.process_type = ?'); p.push(type); }
     if (status) { where.push('b.status = ?'); p.push(status); }
-    if (from) { where.push('DATE(b.uploaded_at) >= ?'); p.push(from); }
-    if (to) { where.push('DATE(b.uploaded_at) <= ?'); p.push(to); }
+    if (from) { where.push('b.uploaded_at >= ?'); p.push(from); }
+    if (to) { where.push('b.uploaded_at < DATE_ADD(CAST(? AS DATE), INTERVAL 1 DAY)'); p.push(to); }
     return this.q(`SELECT b.batch_id batchId, b.process_type processType, b.status, b.uploaded_at uploadedAt, b.decision_id decisionId,
       (SELECT COUNT(*) FROM import_row r WHERE r.batch_id = b.batch_id) total FROM import_batch b ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY b.batch_id DESC`, p);
   }
@@ -126,9 +126,11 @@ class MySqlRepos {
       ON DUPLICATE KEY UPDATE status = VALUES(status), attempts = attempts + 1, sent_at = COALESCE(VALUES(sent_at), sent_at), last_error = VALUES(last_error)`, [batchId, emailId, status, sentAt, lastError]);
   }
   async listNotifications(batchId, { status } = {}) { return this.q(`${MySqlRepos.NOTIF} WHERE batch_id = ? ${status ? 'AND status = ?' : ''}`, status ? [batchId, status] : [batchId]); }
-  async countPendingDeletionForBatch(batchId) {
-    return (await this.one("SELECT COUNT(*) n FROM notification n JOIN email_account a ON a.email_id = n.email_id WHERE n.batch_id = ? AND n.status = 'SENT' AND a.status = 'PENDING_DELETION'", [batchId])).n;
+  /** Số tài khoản của đợt chưa bị xóa, kể cả tài khoản có thư lỗi. */
+  async countUndeletedForBatch(batchId) {
+    return (await this.one("SELECT COUNT(*) n FROM notification n JOIN email_account a ON a.email_id = n.email_id WHERE n.batch_id = ? AND a.status <> 'DELETED'", [batchId])).n;
   }
+  async listNoticeBatchesOfAccount(emailId) { return (await this.q('SELECT batch_id b FROM notification WHERE email_id = ?', [emailId])).map((r) => r.b); }
   async findNoticeBatchOfAccount(emailId) { const r = await this.one("SELECT batch_id b FROM notification WHERE email_id = ? AND status = 'SENT' ORDER BY notification_id DESC LIMIT 1", [emailId]); return r ? r.b : null; }
   // ---- jobs
   static get JOB() { return 'SELECT job_id jobId, batch_id batchId, job_type jobType, status, total, succeeded, failed, created_at createdAt, started_at startedAt, finished_at finishedAt FROM job'; }
@@ -188,8 +190,8 @@ class MySqlRepos {
   async listRecords({ type, from, to } = {}) {
     const where = []; const p = [];
     if (type) { where.push('b.process_type = ?'); p.push(type); }
-    if (from) { where.push('DATE(r.archived_at) >= ?'); p.push(from); }
-    if (to) { where.push('DATE(r.archived_at) <= ?'); p.push(to); }
+    if (from) { where.push('r.archived_at >= ?'); p.push(from); }
+    if (to) { where.push('r.archived_at < DATE_ADD(CAST(? AS DATE), INTERVAL 1 DAY)'); p.push(to); }
     return this.q(`${MySqlRepos.REC.replace('FROM work_record r', ', (SELECT COUNT(*) FROM work_record_detail d WHERE d.record_id = r.record_id) detailCount FROM work_record r')} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY r.record_id DESC`, p);
   }
   async getRecord(id) { return this.one(`${MySqlRepos.REC} WHERE r.record_id = ?`, [id]); }

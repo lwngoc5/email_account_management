@@ -26,5 +26,7 @@ export const api = {
 export const STATUS_VI = { ACTIVE: 'Đang hoạt động', PRESERVED: 'Đã bảo lưu', PENDING_DELETION: 'Chờ xóa', DELETED: 'Đã xóa' };
 export const BATCH_VI = { VALIDATED: 'Đã kiểm tra', CONFIRMED: 'Đã xác nhận', NOTICE_PENDING: 'Chưa gửi thông báo', NOTICE_SENT: 'Đã gửi thông báo', COMPLETED: 'Hoàn tất' };
 export const TYPE_VI = { CREATE: 'Khởi tạo', PRESERVE: 'Bảo lưu', REVOKE: 'Thu hồi' };
+export const ACTION_VI = { CREATED: 'Khởi tạo', PRESERVED: 'Bảo lưu', NOTICE_SENT: 'Gửi PL.01', DELETED: 'Xóa' };
+export const RESULT_VI = { SUCCESS: 'Thành công', FAILED: 'Thất bại' };
 export const NOTICE_VI = { SENT: 'Đã gửi', FAILED: 'Gửi lỗi', NOT_SENT: 'Chưa gửi' };
 export const fmt = (d) => (d ? new Date(d).toLocaleString('vi-VN') : '');

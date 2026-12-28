@@ -26,7 +26,10 @@ class DeletionScheduler {
             await tx.insertDetails(recordId, [{ studentId: acc.studentId, emailId: acc.emailId, action: 'DELETED', result: 'SUCCESS', actionAt: at }]);
           }
         });
-        if (batchId && (await this.repos.countPendingDeletionForBatch(batchId)) === 0) await this.repos.updateBatch(batchId, { status: 'COMPLETED' });
+        // Đợt chỉ hoàn tất khi mọi tài khoản đã xóa; còn thư lỗi (tài khoản chưa xóa) thì vẫn gửi lại được.
+        for (const id of await this.repos.listNoticeBatchesOfAccount(acc.emailId)) {
+          if ((await this.repos.getBatch(id)).status === 'NOTICE_SENT' && (await this.repos.countUndeletedForBatch(id)) === 0) await this.repos.updateBatch(id, { status: 'COMPLETED' });
+        }
         succeeded += 1;
       } catch (e) { failed += 1; this.log('warn', { event: 'delete_failed', emailId: acc.emailId, reason: e.message }); }
       await this.repos.updateJob(jobId, { succeeded, failed });

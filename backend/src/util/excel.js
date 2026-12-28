@@ -4,16 +4,19 @@ const { AppError } = require('../errors');
 const { stripAccents } = require('./vn');
 
 const norm = (s) => stripAccents(s).replace(/[^a-z0-9]/g, '');
-// Cột theo mẫu M.01 (khởi tạo) và M.02 (bảo lưu, thu hồi).
+// Cột theo mẫu M.01 (khởi tạo) và M.02 (bảo lưu, thu hồi); tên cột đã bỏ dấu, khoảng trắng và ký tự đặc biệt.
 const ALIASES = {
   studentId: ['masinhvien', 'mssv', 'masv'],
-  fullName: ['hovaten', 'hoten', 'hotenday du', 'hotendayđu'],
+  fullName: ['hovaten', 'hoten', 'hotendaydu'],
   cccd: ['cccd', 'cancuoccongdan', 'socancuoc'],
   academicYear: ['nienkhoa', 'khoa'],
   phone: ['sodienthoai', 'dienthoai', 'sdt'],
-  email: ['email', 'diachiemail', 'emailtruong'],
+  email: ['email', 'diachiemail', 'emailtruong', 'emaildaihocyhanoieduvn'],
 };
 const LABEL = { studentId: 'Mã sinh viên', fullName: 'Họ và tên', cccd: 'CCCD', academicYear: 'Niên khóa', phone: 'Số điện thoại', email: 'Email' };
+// Nhãn tiếng Việt của thao tác và kết quả trong tệp hồ sơ xuất ra (NF-02).
+const ACTION_VI = { CREATED: 'Khởi tạo', PRESERVED: 'Bảo lưu', NOTICE_SENT: 'Gửi PL.01', DELETED: 'Xóa' };
+const RESULT_VI = { SUCCESS: 'Thành công', FAILED: 'Thất bại' };
 const REQUIRED = { CREATE: ['studentId', 'fullName', 'cccd', 'academicYear'], PRESERVE: ['email'], REVOKE: ['email'] };
 
 function cellText(c) {
@@ -43,7 +46,8 @@ async function readList(buffer, type) {
   });
   const isM01 = type === 'CREATE';
   if (isM01 && colOf.email && !colOf.cccd) throw new AppError('E-TEMPLATE', 'Bạn đang ở chức năng Khởi tạo nhưng tệp có cấu trúc mẫu M.02. Hãy chọn tệp M.01 hoặc chuyển sang chức năng Bảo lưu/Thu hồi.');
-  if (!isM01 && (colOf.cccd || colOf.academicYear)) throw new AppError('E-TEMPLATE', 'Bạn đang ở chức năng Bảo lưu/Thu hồi nhưng tệp có cấu trúc mẫu M.01. Hãy chọn tệp M.02 hoặc chuyển sang chức năng Khởi tạo.');
+  // Cả hai mẫu đều có Niên khóa; chỉ M.01 có CCCD.
+  if (!isM01 && colOf.cccd) throw new AppError('E-TEMPLATE', 'Bạn đang ở chức năng Bảo lưu/Thu hồi nhưng tệp có cấu trúc mẫu M.01. Hãy chọn tệp M.02 hoặc chuyển sang chức năng Khởi tạo.');
   const missing = REQUIRED[type].filter((f) => !colOf[f]);
   if (missing.length) throw new AppError('E-COLUMN', `Tệp thiếu cột "${LABEL[missing[0]]}". Tải mẫu ${isM01 ? 'M.01' : 'M.02'} tại liên kết "Tải mẫu", bổ sung cột rồi tải lại.`, { column: LABEL[missing[0]] });
   const rows = [];
@@ -71,8 +75,8 @@ async function writeRecord(processType, details) {
   ws.getRow(1).font = { bold: true };
   details.forEach((d, i) => {
     ws.addRow(m01
-      ? [i + 1, d.studentId, d.fullName, d.cccd, d.academicYear, d.phone || '', d.emailAddress || '', d.action, d.result, d.note || '']
-      : [i + 1, d.studentId, d.fullName, d.emailAddress || '', d.action, d.result, d.note || '']);
+      ? [i + 1, d.studentId, d.fullName, d.cccd, d.academicYear, d.phone || '', d.emailAddress || '', ACTION_VI[d.action], RESULT_VI[d.result], d.note || '']
+      : [i + 1, d.studentId, d.fullName, d.emailAddress || '', ACTION_VI[d.action], RESULT_VI[d.result], d.note || '']);
   });
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

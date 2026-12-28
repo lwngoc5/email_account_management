@@ -30,7 +30,7 @@ docker compose exec -e ADMIN_EMAIL=canbo@daihocyhanoi.edu.vn -e ADMIN_PASSWORD='
 ## Phát triển
 
 ```bash
-cd backend && npm ci && npm test            # 65 test (repository bộ nhớ); npm run lint
+cd backend && npm ci && npm test            # 80 test, trong đó 7 test MySQL chỉ chạy khi TEST_MYSQL=1; npm run lint
 cd frontend && npm ci && npm run dev        # http://localhost:5173, proxy /api -> :8080
 ```
 Kiểm thử trên MySQL thật (ràng buộc CHECK, trigger hồ sơ chỉ đọc, cột sinh tự động, giao dịch):

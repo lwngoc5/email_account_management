@@ -15,7 +15,7 @@ class JobService {
       } else errors = (await this.repos.allRows(job.batchId)).filter((r) => r.result === 'FAILED').map((r) => ({ row: r.rowNo, message: r.failReason }));
     }
     const partial = job.jobType === 'SEND_NOTICES' && job.status === 'DONE' && job.failed > 0;
-    return { ...job, errors, warning: partial ? { code: 'E-SEND-PARTIAL', message: `Đã gửi ${job.succeeded}/${job.total} thông báo; ${job.failed} thư lỗi chưa được đặt lịch xóa. Bấm "Xem thư lỗi và gửi lại".` } : null };
+    return { ...job, errors, warning: partial ? { code: 'E-SEND-PARTIAL', message: `Đã gửi ${job.succeeded}/${job.total} thông báo; ${job.failed} thư lỗi chưa được đặt lịch xóa. Mở chi tiết đợt thu hồi rồi bấm "Gửi lại thư lỗi".` } : null };
   }
 
   async run(job) {

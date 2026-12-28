@@ -8,8 +8,8 @@ const { assertGateway } = require('../src/integration/IEmailSystemGateway');
 const { createGateway } = require('../src/integration/AdapterFactory');
 
 const API = '/api/v1';
-describe('xác thực và phân quyền (NF-02, QS-05)', () => {
-  test('TC-27 đăng nhập sai: thông báo chung, ghi LOGIN_FAILED; đúng: LOGIN_SUCCESS', async () => {
+describe('xác thực và phân quyền (SR-F01, QS-05)', () => {
+  test('TC-01 đăng nhập sai: thông báo chung, ghi LOGIN_FAILED; đúng: LOGIN_SUCCESS', async () => {
     const env = await setup();
     const bad = await request(env.app).post(`${API}/auth/login`).send({ email: 'canbo@daihocyhanoi.edu.vn', password: 'sai' }).expect(401);
     const unknown = await request(env.app).post(`${API}/auth/login`).send({ email: 'khong.co@x.vn', password: 'sai' }).expect(401);
@@ -18,7 +18,7 @@ describe('xác thực và phân quyền (NF-02, QS-05)', () => {
     await loginAgent(env.app);
     expect(env.repos.s.audit.map((a) => a.action)).toEqual(['LOGIN_FAILED', 'LOGIN_FAILED', 'LOGIN_SUCCESS']);
   });
-  test('TC-24 chưa đăng nhập: 401 và không trả dữ liệu; sau khi đăng xuất cũng vậy', async () => {
+  test('TC-17 chưa đăng nhập: 401 và không trả dữ liệu; sau khi đăng xuất cũng vậy', async () => {
     const env = await setup();
     for (const [m, u] of [['get', '/accounts'], ['get', '/work-records'], ['get', '/revocations'], ['post', '/imports'], ['get', '/jobs/1'], ['get', '/auth/me']]) {
       const r = await request(env.app)[m](API + u); expect(r.status).toBe(401); expect(r.body.error.code).toBe('E-SESSION'); expect(r.body.rows).toBeUndefined();
@@ -28,12 +28,12 @@ describe('xác thực và phân quyền (NF-02, QS-05)', () => {
     await agent.post(`${API}/auth/logout`).expect(204);
     await agent.get(`${API}/accounts`).expect(401);
   });
-  test('cán bộ bị khóa quyền: 403 E-FORBIDDEN', async () => {
+  test('TC-01 cán bộ bị khóa quyền: 403 E-FORBIDDEN', async () => {
     const env = await setup(); const agent = await loginAgent(env.app);
     env.repos.s.staff[0].isActive = false;
     const r = await agent.get(`${API}/accounts`).expect(403); expect(r.body.error.code).toBe('E-FORBIDDEN');
   });
-  test('TC-25 mật khẩu được băm, không lưu bản gốc', async () => {
+  test('TC-17 mật khẩu được băm, không lưu bản gốc', async () => {
     const env = await setup();
     expect(env.repos.s.staff[0].passwordHash).not.toContain('Passw0rd!'); expect(await bcrypt.compare('Passw0rd!', env.repos.s.staff[0].passwordHash)).toBe(true);
   });
@@ -71,7 +71,7 @@ describe('luồng 3 bước qua REST', () => {
     expect((await agent.post(`${API}/imports`).field('type', 'PRESERVE').attach('file', m02, 'x.xlsx').expect(400)).body.error.code).toBe('E-DECISION');
     await agent.post(`${API}/imports`).field('type', 'PRESERVE').field('decisionNo', '1/QĐ').field('decisionDate', '2026-11-20').attach('file', m02, 'x.xlsx').attach('decision', Buffer.from('%PDF-1.4 x'), 'qd.pdf').expect(201);
   });
-  test('thu hồi qua REST: gửi thông báo 202, gửi lần hai 409, danh sách và chi tiết', async () => {
+  test('TC-09, TC-10 thu hồi qua REST: gửi thông báo 202, gửi lần hai 409, danh sách và chi tiết', async () => {
     const env = await setup(); const agent = await loginAgent(env.app);
     await createAccounts(env, 2); const emails = await emailsOf(env);
     const up = await agent.post(`${API}/imports`).field('type', 'REVOKE').attach('file', await makeXlsx(M02, emails.map((e, i) => [i + 1, '', '', e])), 'x.xlsx').expect(201);
@@ -88,7 +88,7 @@ describe('luồng 3 bước qua REST', () => {
   });
 });
 
-describe('hợp đồng IEmailSystemGateway (TC-26)', () => {
+describe('hợp đồng IEmailSystemGateway (QS-07)', () => {
   // Cùng một bộ kiểm thử hợp đồng chạy cho cả bản giả lập và adapter thật (dùng fetch giả).
   function fakeSchool() {
     const accounts = new Set();
@@ -117,7 +117,7 @@ describe('hợp đồng IEmailSystemGateway (TC-26)', () => {
     const err5 = new EmailSystemAdapter({ apiUrl: 'https://x', apiToken: 't', fetchImpl: async () => ({ status: 500 }) });
     await expect(err5.deleteAccount('a@b')).rejects.toMatchObject({ code: 'E-EMAIL-SYSTEM' });
   });
-  test('đổi EMAIL_MODE không đổi mã Service (QS-01)', () => {
+  test('đổi EMAIL_MODE không đổi mã Service (QS-07)', () => {
     expect(createGateway({ emailMode: 'mock' })).toBeInstanceOf(MockEmailSystemAdapter);
     expect(createGateway({ emailMode: 'school', school: { apiUrl: 'https://x', apiToken: 't' } })).toBeInstanceOf(EmailSystemAdapter);
     expect(() => createGateway({ emailMode: 'school', school: { apiUrl: '' } })).toThrow(/SCHOOL_API_URL/);

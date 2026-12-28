@@ -34,7 +34,8 @@ class RevocationService {
   /** Chỉ các thư FAILED được gửi lại; thư SENT không gửi lần hai. */
   async retryFailed(batchId, staff, ip) {
     return this.repos.transaction(async (tx) => {
-      await this._batch(batchId, tx);
+      const batch = await this._batch(batchId, tx);
+      if (batch.status === 'COMPLETED') throw new AppError('E-STATE', 'Đợt thu hồi đã hoàn tất, mọi tài khoản đã được xóa nên không còn thư cần gửi lại.');
       const failed = await tx.listNotifications(batchId, { status: 'FAILED' });
       if (!failed.length) throw new AppError('E-NOT-FOUND', 'Đợt này không có thư lỗi cần gửi lại.');
       if (await tx.findActiveJob(batchId, 'SEND_NOTICES')) throw new AppError('E-ALREADY-SENT');

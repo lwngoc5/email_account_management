@@ -7,11 +7,14 @@ const { MockEmailSystemAdapter } = require('../src/integration/MockEmailSystemAd
 const { MockMailSender } = require('../src/integration/MockMailSender');
 const { buildServices } = require('../src/container');
 const { createApp } = require('../src/app');
+const cron = require('node-cron');
+const { TIME_ZONE } = require('../src/util/dates');
 const { log } = require('../src/logger');
 (async () => {
   const repos = new MemoryRepos();
   const services = buildServices({ repos, gateway: new MockEmailSystemAdapter(), mailer: new MockMailSender(), config, log });
   await repos.createStaff({ email: 'canbo@daihocyhanoi.edu.vn', passwordHash: await services.auth.hash('Passw0rd!'), fullName: 'Cán bộ Demo' });
   services.worker.start();
+  cron.schedule(config.deletionCron, () => { services.deletion.runDaily().catch((e) => log('error', { event: 'deletion_error', reason: e.message })); }, { timezone: TIME_ZONE }); // như worker.js
   createApp(services, { log }).listen(config.port, () => log('info', { event: 'dev_memory_started', url: `http://localhost:${config.port}` }));
 })();
