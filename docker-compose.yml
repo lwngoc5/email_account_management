@@ -1,0 +1,29 @@
+# Môi trường phát triển/staging: api + worker + MySQL. Hệ thống email để EMAIL_MODE=mock (không gửi thư thật).
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: email_mgmt
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-change-me}
+    volumes: [dbdata:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_PASSWORD:-change-me}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  api:
+    build: .
+    ports: ["8080:8080"]
+    env_file: [.env]
+    environment: { DB_HOST: db, DB_USER: root, DB_NAME: email_mgmt, DB_ALLOW_PUBLIC_KEY: 'true', FILE_STORAGE_PATH: /data/storage }
+    volumes: [storage:/data/storage]
+    depends_on: { db: { condition: service_healthy } }
+    command: ["sh", "-c", "npm run migrate && node src/server.js"]
+  worker:
+    build: .
+    env_file: [.env]
+    environment: { DB_HOST: db, DB_USER: root, DB_NAME: email_mgmt, DB_ALLOW_PUBLIC_KEY: 'true', FILE_STORAGE_PATH: /data/storage }
+    volumes: [storage:/data/storage]
+    depends_on: { db: { condition: service_healthy }, api: { condition: service_started } }
+    command: ["sh", "-c", "until npm run migrate; do sleep 3; done; node src/worker.js"]
+volumes: { dbdata: {}, storage: {} }

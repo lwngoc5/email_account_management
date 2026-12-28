@@ -1,0 +1,43 @@
+{
+  "name": "email-account-manager-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Website Quản lý Tài khoản Email - backend (Node.js + Express + MySQL)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "worker": "node src/worker.js",
+    "migrate": "node scripts/migrate.js",
+    "seed:admin": "node scripts/seed-admin.js",
+    "samples": "node scripts/make-samples.js",
+    "dev:memory": "node scripts/dev-memory.js",
+    "lint": "eslint src tests",
+    "test": "jest --runInBand"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "exceljs": "^4.4.0",
+    "express": "^4.19.2",
+    "express-session": "^1.18.0",
+    "multer": "^2.5.0",
+    "mysql2": "^3.9.7",
+    "node-cron": "^4.6.2",
+    "nodemailer": "^11.4.1"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.0",
+    "jest": "^29.7.0",
+    "supertest": "^7.0.0"
+  },
+  "overrides": {
+    "unzipper": "^0.12.5",
+    "uuid": "^11.1.1"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "collectCoverageFrom": [
+      "src/services/**/*.js",
+      "src/util/**/*.js"
+    ]
+  }
+}
